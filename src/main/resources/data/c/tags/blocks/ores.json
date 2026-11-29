@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "allthemodium:allthemodium_ore", "required": false},
+    {"id": "allthemodium:deepslate_allthemodium_ore", "required": false},
+    {"id": "allthemodium:vibranium_ore", "required": false},
+    {"id": "allthemodium:deepslate_vibranium_ore", "required": false},
+    {"id": "allthemodium:unobtainium_ore", "required": false},
+    {"id": "allthemodium:deepslate_unobtainium_ore", "required": false}
+  ]
+}

@@ -2,6 +2,10 @@
 
 All notable changes to xiabi's modpack toolbox are recorded here.
 
+## 2.7.2
+
+- Include AllTheModium, Vibranium, and Unobtainium ore variants in the common ore tag used by the Omni Digger.
+
 ## 2.7.1
 
 - Expand the Omni Digger to an 11×11 chunk area centered on the machine. It scans loaded chunks from the top down and preserves per-chunk progress, including the original center chunk’s progress on upgrade.
