@@ -2,6 +2,10 @@
 
 All notable changes to xiabi's modpack toolbox are recorded here.
 
+## 2.7.1
+
+- Expand the Omni Digger to an 11×11 chunk area centered on the machine. It scans loaded chunks from the top down and preserves per-chunk progress, including the original center chunk’s progress on upgrade.
+
 ## 2.7.0
 
 - Add the Omni Digger and updated digger, greenhouse, and condenser artwork.

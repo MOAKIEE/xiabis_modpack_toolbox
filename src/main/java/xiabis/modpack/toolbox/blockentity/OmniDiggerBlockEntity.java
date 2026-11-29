@@ -2,10 +2,12 @@ package xiabis.modpack.toolbox.blockentity;
 
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
@@ -37,11 +40,16 @@ import xiabis.modpack.toolbox.registry.ModBlockEntities;
 public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProvider {
     public static final int CAPACITY = 100_000;
     private static final int FE_PER_ORE = 1_000;
-    private static final int CELLS_PER_LAYER = 256;
+    private static final int CHUNK_RADIUS = 5;
+    private static final int CHUNKS_PER_SIDE = 2 * CHUNK_RADIUS + 1;
+    private static final int CHUNK_COUNT = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE;
+    private static final int CENTER_CHUNK = CHUNK_COUNT / 2;
+    private static final int CHUNK_WIDTH = SectionPos.SECTION_SIZE;
+    private static final int CELLS_PER_LAYER = CHUNK_WIDTH * CHUNK_WIDTH;
     private final Buffer energy = new Buffer();
     // A handler may accept only part of a loot batch. Persist the rest across saves.
     private final ArrayDeque<ItemStack> pending = new ArrayDeque<>();
-    private int cursor;
+    private final int[] chunkCursors = new int[CHUNK_COUNT];
     private boolean enabled;
     private boolean silk;
     private int status;
@@ -65,14 +73,14 @@ public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProv
 
     public int menuValue(int index) {
         int bottom = level == null ? 0 : level.getMinBuildHeight();
-        int total = Math.max(1, cells(bottom));
+        int cellsPerChunk = Math.max(1, cells(bottom));
         return switch (index) {
             case 0 -> energy.getEnergyStored() & 0xffff;
             case 1 -> energy.getEnergyStored() >>> 16;
             case 2 -> status;
-            case 3 -> Math.max(bottom, worldPosition.getY() - cursor / CELLS_PER_LAYER);
+            case 3 -> Math.max(bottom, worldPosition.getY() - earliestCursor(cellsPerChunk) / CELLS_PER_LAYER);
             case 4 -> bottom;
-            case 5 -> (int) Math.min(100, 100L * cursor / total);
+            case 5 -> progress(cellsPerChunk);
             case 6 -> silk ? 1 : 0;
             case 7 -> enabled ? 1 : 0;
             default -> 0;
@@ -83,28 +91,72 @@ public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProv
         return (worldPosition.getY() - bottom + 1) * CELLS_PER_LAYER;
     }
 
+    private int earliestCursor(int cellsPerChunk) {
+        int earliest = cellsPerChunk;
+        for (int cursor : chunkCursors) {
+            earliest = Math.min(earliest, cursor);
+        }
+        return earliest;
+    }
+
+    private int progress(int cellsPerChunk) {
+        long checked = 0;
+        for (int cursor : chunkCursors) {
+            checked += Math.min(cellsPerChunk, cursor);
+        }
+        return (int) (100 * checked / ((long) cellsPerChunk * CHUNK_COUNT));
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, OmniDiggerBlockEntity digger) {
         if (level instanceof ServerLevel server && server.getGameTime() % 4 == 0) digger.work(server, pos);
     }
 
     private void work(ServerLevel level, BlockPos pos) {
         if (!enabled) { status = 0; return; }
-        int total = cells(level.getMinBuildHeight());
-        if (pending.isEmpty() && cursor >= total) { status = 4; return; }
+        int cellsPerChunk = cells(level.getMinBuildHeight());
+        boolean complete = earliestCursor(cellsPerChunk) == cellsPerChunk;
+        if (pending.isEmpty() && complete) { status = 4; return; }
         IItemHandler output = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(), Direction.DOWN);
         if (output == null || !flush(output)) { status = 2; return; }
-        if (cursor >= total) { status = 4; return; }
+        if (complete) { status = 4; return; }
         if (energy.getEnergyStored() < FE_PER_ORE) { status = 3; return; }
+
+        int minChunkX = SectionPos.blockToSectionCoord(pos.getX()) - CHUNK_RADIUS;
+        int minChunkZ = SectionPos.blockToSectionCoord(pos.getZ()) - CHUNK_RADIUS;
+        LevelChunk scanChunk = null;
+        int scanIndex = -1;
+        int start = cellsPerChunk;
+        // Choose the shallowest unfinished loaded chunk, with the center first on ties.
+        for (int i = 0; i < CHUNK_COUNT; i++) {
+            int index = (CENTER_CHUNK + i) % CHUNK_COUNT;
+            if (chunkCursors[index] >= start) continue;
+            LevelChunk candidate = level.getChunkSource().getChunkNow(
+                    minChunkX + index % CHUNKS_PER_SIDE, minChunkZ + index / CHUNKS_PER_SIDE);
+            if (candidate != null) {
+                scanChunk = candidate;
+                scanIndex = index;
+                start = chunkCursors[index];
+                if (start == 0) break;
+            }
+        }
+        if (scanChunk == null) {
+            status = 5;
+            return;
+        }
+
         var actor = owner == null ? FakePlayerFactory.getMinecraft(level)
                 : FakePlayerFactory.get(level, new GameProfile(owner, ownerName));
-        int minX = pos.getX() & ~15;
-        int minZ = pos.getZ() & ~15;
+        int y = pos.getY() - start / CELLS_PER_LAYER;
+        int end = (start / CELLS_PER_LAYER + 1) * CELLS_PER_LAYER;
+        int minX = scanChunk.getPos().getMinBlockX();
+        int minZ = scanChunk.getPos().getMinBlockZ();
         status = 1;
-        int start = cursor;
-        while (cursor < total && cursor - start < CELLS_PER_LAYER) {
-            BlockPos target = new BlockPos(minX + (cursor & 15), pos.getY() - cursor / CELLS_PER_LAYER,
-                    minZ + ((cursor >> 4) & 15));
-            BlockState ore = level.getBlockState(target);
+        // Work on at most one chunk layer and mine at most one ore per update.
+        int cursor = start;
+        while (cursor < end) {
+            int cell = cursor % CELLS_PER_LAYER;
+            BlockPos target = new BlockPos(minX + cell % CHUNK_WIDTH, y, minZ + cell / CHUNK_WIDTH);
+            BlockState ore = scanChunk.getBlockState(target);
             if (!ore.is(Tags.Blocks.ORES) || ore.getDestroySpeed(level, target) < 0
                     || !level.mayInteract(actor, target)) {
                 cursor++;
@@ -132,7 +184,10 @@ public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProv
             if (!flush(output)) status = 2;
             break;
         }
-        if (cursor != start) setChanged();
+        if (cursor != start) {
+            chunkCursors[scanIndex] = cursor;
+            setChanged();
+        }
     }
 
     private boolean flush(IItemHandler output) {
@@ -161,7 +216,7 @@ public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProv
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Energy", energy.getEnergyStored());
-        tag.putInt("Cursor", cursor);
+        tag.putIntArray("ChunkCursors", chunkCursors.clone());
         tag.putBoolean("Enabled", enabled);
         tag.putBoolean("Silk", silk);
         if (owner != null) {
@@ -177,7 +232,18 @@ public final class OmniDiggerBlockEntity extends BlockEntity implements MenuProv
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         energy.restore(tag.getInt("Energy"));
-        cursor = Math.max(0, tag.getInt("Cursor"));
+        Arrays.fill(chunkCursors, 0);
+        if (tag.contains("ChunkCursors", Tag.TAG_INT_ARRAY)) {
+            int[] saved = tag.getIntArray("ChunkCursors");
+            if (saved.length == CHUNK_COUNT) {
+                for (int index = 0; index < CHUNK_COUNT; index++) {
+                    chunkCursors[index] = Math.max(0, saved[index]);
+                }
+            }
+        } else {
+            // The single-chunk scan used the same cell order, entirely in the center chunk.
+            chunkCursors[CENTER_CHUNK] = Math.max(0, tag.getInt("Cursor"));
+        }
         enabled = tag.getBoolean("Enabled");
         silk = tag.getBoolean("Silk");
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;

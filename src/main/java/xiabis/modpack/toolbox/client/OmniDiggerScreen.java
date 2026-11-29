@@ -10,7 +10,7 @@ import xiabis.modpack.toolbox.menu.OmniDiggerMenu;
 
 public final class OmniDiggerScreen extends AbstractContainerScreen<OmniDiggerMenu> {
     private static final String KEY = "menu.xiabis_modpack_toolbox.omni_digger.";
-    private static final String[] STATUS = {"idle", "working", "output", "power", "complete"};
+    private static final String[] STATUS = {"idle", "working", "output", "power", "complete", "chunks"};
     private Button mode;
     private Button run;
 
