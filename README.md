@@ -143,7 +143,9 @@ Craft the entry blocks from a full 3×3 grid of dirt (private Overworld), nether
 
 ## Omni Digger
 
-The Omni Digger mines blocks tagged as ores in an 11×11 chunk square centered on the machine’s chunk. It scans each loaded chunk downward from the placement height and resumes any remaining chunks as they load. Upgrade from an older version to keep the center chunk’s progress and start scanning the surrounding chunks. Supply FE, put an item container directly above it, and start it in the menu. It uses 1,000 FE per ore and supports Fortune XV or Silk Touch. AllTheModium, Vibranium, and Unobtainium ores are supported when AllTheModium is installed. Mining pauses when the output cannot accept drops.
+The Omni Digger mines blocks tagged as ores in an 11×11 chunk square centered on the machine’s chunk. It scans each loaded chunk downward from the placement height and resumes any remaining chunks as they load. Upgrade from an older version to keep the center chunk’s progress and start scanning the surrounding chunks. Supply FE, put an item container directly above it, and start it in the menu. It uses 1,000 FE per ore and supports Fortune XV or Silk Touch. Mining pauses when the output cannot accept drops.
+
+With AllTheModium installed, its three ore families use standard mining rules for automation. The original loot tables and tool tiers still apply to hand mining. If a digger has already scanned past these ores, pick it up and place it again to rescan the area.
 
 For automation, stock compatible fuel or fluids in the adjacent ME Interface and enable active input on the machine. Set pipes to push into a face configured for the corresponding input.
 

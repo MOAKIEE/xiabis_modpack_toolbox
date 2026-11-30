@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "xiabis.modpack.toolbox.compat.allthemodium.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AllTheModiumOreMixin", "AllTheModiumBlockBreakMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

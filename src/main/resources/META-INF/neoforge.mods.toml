@@ -20,6 +20,10 @@ Code by DeepSeek 4.1
 [[mixins]]
 config = "xiabis_modpack_toolbox.mixins.json"
 
+[[mixins]]
+config = "xiabis_modpack_toolbox.allthemodium.mixins.json"
+requiredMods = ["allthemodium"]
+
 [[dependencies.xiabis_modpack_toolbox]]
 modId = "neoforge"
 type = "required"

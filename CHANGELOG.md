@@ -2,6 +2,11 @@
 
 All notable changes to xiabi's modpack toolbox are recorded here.
 
+## 2.7.3
+
+- Fix AllTheModium ore detection by importing its three ore tags from the Minecraft 1.21.1 block tag directory.
+- Let mining machines harvest AllTheModium, Vibranium, and Unobtainium ores, including their variants. These ores use standard digging rules and retain their original drops and hand-mining tool requirements.
+
 ## 2.7.2
 
 - Include AllTheModium, Vibranium, and Unobtainium ore variants in the common ore tag used by the Omni Digger.
