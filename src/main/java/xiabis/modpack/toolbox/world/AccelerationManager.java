@@ -6,7 +6,6 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -53,24 +52,27 @@ public final class AccelerationManager {
         for (Map.Entry<BlockPos, AccelerationSavedData.Entry> entry : data.entries().entrySet()) {
             BlockPos pos = entry.getKey();
             AccelerationSavedData.Entry value = entry.getValue();
-            if (now >= value.endTick() || !level.isLoaded(pos) || !canAccelerate(level, pos)) {
+            if (now >= value.endTick()) {
                 expired.add(pos);
                 continue;
             }
-            // The wand creates the display immediately. Refreshing it once per second is enough for the
-            // countdown and avoids an entity scan for every accelerated block on every server tick.
-            if (now % 20L == 0L) {
-                float remainingTicks = value.remainingTicks(now);
-                AccelerationDisplay.sync(level, pos, value.tier(),
-                        Math.max(0, Mth.ceil(remainingTicks / 20.0F)), true);
+            // An unloaded target still has its original deadline. Validate it once its chunk returns.
+            if (!level.isLoaded(pos)) {
+                continue;
             }
+            if (!canAccelerate(level, pos)) {
+                expired.add(pos);
+                continue;
+            }
+            // The wand syncs immediately. Refresh again every second at the countdown boundary.
+            if ((value.endTick() - now) % 20L == 0L) {
+                AccelerationDisplay.sync(level, pos, value);
+            }
+            // Exhausting the extra-tick budget must not stop display updates or expiration.
             int extra = Math.min(value.multiplier() - 1, budget);
-            budget -= extra;
             if (extra > 0) {
+                budget -= extra;
                 accelerate(level, pos, extra);
-            }
-            if (budget <= 0) {
-                break;
             }
         }
         for (BlockPos pos : expired) {

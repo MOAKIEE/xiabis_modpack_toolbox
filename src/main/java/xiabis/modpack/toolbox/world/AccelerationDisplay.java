@@ -12,9 +12,11 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
@@ -33,18 +35,20 @@ import xiabis.modpack.toolbox.registry.ModBlocks;
  */
 public final class AccelerationDisplay {
     private static final String TAG = "xmt_accel";
-    private static final double SEARCH_RADIUS = 2.0D;
+    private static final double LABEL_HEIGHT = 1.15D;
     /** 1.0 block model scaled to 1.2 => extends 0.1 outside the block on every side. */
     private static final float SHELL_SCALE = 1.2F;
     private static final float SHELL_SHIFT = SHELL_SCALE / 2.0F;
 
-    /** Creates the marker if missing and refreshes the countdown when {@code refreshLabel}. */
-    public static void sync(ServerLevel level, BlockPos pos, int tier, int secondsLeft,
-            boolean refreshLabel) {
-        List<Entity> found = markers(level, pos);
+    /** Reconciles one block's marker pair with its current server-side acceleration. */
+    public static void sync(ServerLevel level, BlockPos pos, AccelerationSavedData.Entry entry) {
+        // Block data can be ready before the entity section becomes visible to marker queries.
+        if (!level.areEntitiesLoaded(ChunkPos.asLong(pos))) {
+            return;
+        }
         Display.BlockDisplay shell = null;
         Display.TextDisplay label = null;
-        for (Entity entity : found) {
+        for (Display entity : markers(level, pos)) {
             if (entity instanceof Display.BlockDisplay blockDisplay && shell == null) {
                 shell = blockDisplay;
             } else if (entity instanceof Display.TextDisplay textDisplay && label == null) {
@@ -56,51 +60,41 @@ public final class AccelerationDisplay {
         if (shell == null) {
             spawn(level, shellTag(pos, ModBlocks.TIME_LAYER.get().defaultBlockState()));
         }
-        CompoundTag labelTag = labelTag(level, pos, label(tier, secondsLeft));
+        int secondsLeft = Mth.ceil(entry.remainingTicks(level.getGameTime()) / 20.0D);
+        Component text = Component.translatable("overlay.xiabis_modpack_toolbox.acceleration",
+                entry.multiplier() + "x", secondsLeft);
+        CompoundTag labelTag = labelTag(level, pos, text);
         if (label == null) {
             spawn(level, labelTag);
-        } else if (refreshLabel) {
-            // Display setters are private; loading a partial tag is the supported way to update them.
+        } else {
+            // Reload the text through Display's normal synched entity data.
             label.load(labelTag);
         }
     }
 
-    /**
-     * Drops every marker in the world. Called on server start: markers are rebuilt from the saved
-     * data on the first tick, which removes stale shells whose block expired while unloaded.
-     */
-    public static void clearAll(net.minecraft.server.MinecraftServer server) {
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getEntities().getAll()) {
-                if (entity.getTags().contains(TAG)) {
-                    entity.discard();
-                }
-            }
-        }
+    public static boolean isMarker(Entity entity) {
+        return (entity instanceof Display.BlockDisplay || entity instanceof Display.TextDisplay)
+                && entity.getTags().contains(TAG);
     }
 
-    /** Removes every marker belonging to {@code pos}. */
+    /** Removes only the marker pair anchored to this block. */
     public static void remove(ServerLevel level, BlockPos pos) {
-        for (Entity entity : markers(level, pos)) {
-            entity.discard();
+        for (Display marker : markers(level, pos)) {
+            marker.discard();
         }
     }
 
-    private static List<Entity> markers(ServerLevel level, BlockPos pos) {
-        return level.getEntitiesOfClass(Entity.class, new AABB(pos).inflate(SEARCH_RADIUS),
-                entity -> entity.getTags().contains(TAG));
-    }
-
-    private static Component label(int tier, int secondsLeft) {
-        return Component.translatable("overlay.xiabis_modpack_toolbox.acceleration",
-                AccelerationSavedData.MULTIPLIERS[tier] + "x", secondsLeft);
+    private static List<Display> markers(ServerLevel level, BlockPos pos) {
+        // The shell is inside the block and the label is inside the block one level up.
+        BlockPos labelPos = pos.above();
+        return level.getEntitiesOfClass(Display.class, new AABB(pos).expandTowards(0, 1, 0),
+                entity -> isMarker(entity) && entity.blockPosition().equals(
+                        entity instanceof Display.TextDisplay ? labelPos : pos));
     }
 
     private static void spawn(ServerLevel level, CompoundTag tag) {
         EntityType.create(tag, level).ifPresent(level::addFreshEntity);
     }
-
-    private static final double LABEL_HEIGHT = 1.15D;
 
     private static CompoundTag baseTag(String id, BlockPos pos, double yOffset) {
         CompoundTag tag = new CompoundTag();

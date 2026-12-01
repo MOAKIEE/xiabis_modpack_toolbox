@@ -47,7 +47,7 @@ A Curios charm that stores active potion effects.
 Sneak-right-click a ticking block, such as a furnace, or a randomly ticking block, such as a crop.
 
 - Each click increases its speed through **4x, 8x, 16x, 64x, 128x and 256x** and resets its duration to **60 seconds**. The maximum level cannot be increased further.
-- An expanded shell, floating multiplier/countdown and sparks mark accelerated blocks. Acceleration data is saved with the world.
+- Each accelerated block gets its own expanded shell, floating multiplier and countdown, and sparks. Active timers are saved with the world. When a chunk loads again, the remaining time determines whether its markers return.
 - Crafting pattern:
   ```
   . Amethyst Block  Amethyst Shard

@@ -64,9 +64,10 @@ public class TimeWandItem extends Item {
                     true);
             return InteractionResult.FAIL;
         }
-        data.put(pos, new AccelerationSavedData.Entry(tier,
-                serverLevel.getGameTime() + AccelerationSavedData.DURATION_TICKS));
-        int multiplier = AccelerationSavedData.MULTIPLIERS[tier];
+        var applied = new AccelerationSavedData.Entry(tier,
+                serverLevel.getGameTime() + AccelerationSavedData.DURATION_TICKS);
+        data.put(pos, applied);
+        int multiplier = applied.multiplier();
         player.displayClientMessage(
                 Component.translatable("message.xiabis_modpack_toolbox.time_wand.applied",
                         format(multiplier), AccelerationSavedData.DURATION_TICKS / 20)
@@ -75,7 +76,7 @@ public class TimeWandItem extends Item {
         serverLevel.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F,
                 0.8F + tier * 0.15F);
         AccelerationManager.spawnParticles(serverLevel);
-        AccelerationDisplay.sync(serverLevel, pos, tier, AccelerationSavedData.DURATION_TICKS / 20, true);
+        AccelerationDisplay.sync(serverLevel, pos, applied);
         return InteractionResult.SUCCESS;
     }
 

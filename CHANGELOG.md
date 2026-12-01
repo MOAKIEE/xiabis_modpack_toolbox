@@ -2,6 +2,11 @@
 
 All notable changes to xiabi's modpack toolbox are recorded here.
 
+## 2.7.4
+
+- Give each accelerated block its own Time Wand shell and countdown. Countdown refresh and expiration continue when the extra-tick budget runs out.
+- Rebuild acceleration markers from active timers when chunks load, and discard stale saved markers.
+
 ## 2.7.3
 
 - Fix AllTheModium ore detection by importing its three ore tags from the Minecraft 1.21.1 block tag directory.

@@ -27,6 +27,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.common.EffectCures;
@@ -171,15 +172,16 @@ public final class GameEvents {
         event.setNewSpeed(hardness * ToolComponents.SPEED_PER_HARDNESS);
     }
 
-    /**
-     * Drives the time wand: extra game ticks for every accelerated block, plus the periodic
-     * particle and overlay refresh.
-     */
     @SubscribeEvent
-    public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
-        AccelerationDisplay.clearAll(event.getServer());
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel && event.loadedFromDisk()
+                && AccelerationDisplay.isMarker(event.getEntity())) {
+            // The countdown is rebuilt from the live acceleration entry when the chunk loads.
+            event.setCanceled(true);
+        }
     }
 
+    /** Drives acceleration and refreshes its particles. */
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) {
