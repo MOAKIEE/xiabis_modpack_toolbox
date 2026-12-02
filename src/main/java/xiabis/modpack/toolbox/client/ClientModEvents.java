@@ -81,6 +81,9 @@ public final class ClientModEvents {
     /** The weapon is not a vanilla bow, so the draw predicates have to be registered by hand. */
     @SubscribeEvent
     public static void registerItemProperties(FMLClientSetupEvent event) {
+        if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {
+            xiabis.modpack.toolbox.compat.ae2.Ae2CellIntegration.clientSetup(event);
+        }
         event.enqueueWork(() -> {
             ItemProperties.register(ModItems.OMNI_WEAPON.get(),
                     ResourceLocation.withDefaultNamespace("pull"),

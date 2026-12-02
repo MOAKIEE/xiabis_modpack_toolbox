@@ -46,6 +46,9 @@ public class XmtMod {
 
     private static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            if (ModList.get().isLoaded("ae2")) {
+                xiabis.modpack.toolbox.item.InfiniteCellItem.registerHandler();
+            }
             if (!ModList.get().isLoaded("curios")) {
                 return;
             }

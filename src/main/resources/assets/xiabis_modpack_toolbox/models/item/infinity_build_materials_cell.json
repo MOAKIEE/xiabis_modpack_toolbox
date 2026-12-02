@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "xiabis_modpack_toolbox:item/infinity_build_materials_cell",
+    "layer1": "xiabis_modpack_toolbox:item/infinity_cell_light"
+  }
+}

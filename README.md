@@ -55,6 +55,10 @@ Sneak-right-click a ticking block, such as a furnace, or a randomly ticking bloc
   Stick .           .
   ```
 
+## AE2 Infinite Cells
+
+When Applied Energistics 2 is installed, the mod adds an Infinite Storage Component, an Infinity Build Materials Cell and an Infinity Fluid Cell. The build-materials cell exposes all normal and glowing polished concrete blocks. The fluid cell accepts fluids and, when the corresponding addons are installed, Mekanism chemicals, Soulplied souls and Ars Énergistique source. Both cells are recognized by ME Drives.
+
 ## Omni Generator
 
 A fuel-powered generator with a compact control panel and configurable sides.

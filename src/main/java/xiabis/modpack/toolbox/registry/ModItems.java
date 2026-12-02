@@ -23,6 +23,7 @@ import xiabis.modpack.toolbox.item.MagicPoisonBottleItem;
 import xiabis.modpack.toolbox.item.OmniFluidTankBlockItem;
 import xiabis.modpack.toolbox.item.OmniToolItem;
 import xiabis.modpack.toolbox.item.OmniWeaponItem;
+import xiabis.modpack.toolbox.item.InfiniteCellItem;
 import xiabis.modpack.toolbox.item.TimeWandItem;
 
 public final class ModItems {
@@ -92,6 +93,17 @@ public final class ModItems {
     }
 
     /** Upgrade card that doubles the generator's internal energy buffer per card. */
+    public static final DeferredItem<Item> INFINITE_STORAGE_COMPONENT = ModList.get().isLoaded("ae2")
+            ? ITEMS.registerItem("infinite_storage_component", Item::new, new Item.Properties().stacksTo(64).rarity(Rarity.EPIC)) : null;
+    public static final DeferredItem<Item> INFINITY_BUILD_MATERIALS_CELL = ModList.get().isLoaded("ae2")
+            ? ITEMS.registerItem("infinity_build_materials_cell",
+                    properties -> new InfiniteCellItem(InfiniteCellItem.Kind.BUILD_MATERIALS, properties),
+                    new Item.Properties().rarity(Rarity.EPIC)) : null;
+    public static final DeferredItem<Item> INFINITY_FLUID_CELL = ModList.get().isLoaded("ae2")
+            ? ITEMS.registerItem("infinity_fluid_cell",
+                    properties -> new InfiniteCellItem(InfiniteCellItem.Kind.FLUIDS, properties),
+                    new Item.Properties().rarity(Rarity.EPIC)) : null;
+
     public static final DeferredItem<Item> ENERGY_CARD = ITEMS.registerItem("energy_card", Item::new,
             new Item.Properties().stacksTo(64).rarity(Rarity.RARE));
 
@@ -146,6 +158,12 @@ public final class ModItems {
                         output.accept(END_TELEPORT_ITEM.get());
                         if (COMPRESSED_CONDENSER_ITEM != null) {
                             output.accept(COMPRESSED_CONDENSER_ITEM.get());
+                        }
+
+                        if (INFINITE_STORAGE_COMPONENT != null) {
+                            output.accept(INFINITE_STORAGE_COMPONENT.get());
+                            output.accept(INFINITY_BUILD_MATERIALS_CELL.get());
+                            output.accept(INFINITY_FLUID_CELL.get());
                         }
 
                         ItemStack bigBackpack = xiabis.modpack.toolbox.util.StorageUpgradeSupport.creativeBackpack();

@@ -2,6 +2,11 @@
 
 All notable changes to xiabi's modpack toolbox are recorded here.
 
+## 2.8.0
+
+- Add AE2-only Infinite Storage Component, Infinity Build Materials Cell and Infinity Fluid Cell.
+- Infinity Build Materials Cell exposes all current normal and glowing polished concrete blocks. Infinity Fluid Cell accepts fluids and optional AE2 key channels from Applied Mekanistics, Soulplied Energistics/AppliedSoul and Ars Energistique.
+
 ## 2.7.4
 
 - Give each accelerated block its own Time Wand shell and countdown. Countdown refresh and expiration continue when the extra-tick budget runs out.
