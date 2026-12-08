@@ -31,6 +31,7 @@ import xiabis.modpack.toolbox.client.FuelInputDisplay;
 import xiabis.modpack.toolbox.crafting.NuclearFuelRecipe;
 import xiabis.modpack.toolbox.fuel.BulkFuelInventory;
 import xiabis.modpack.toolbox.fuel.FuelBatchCosts;
+import xiabis.modpack.toolbox.fuel.FuelProduction;
 import xiabis.modpack.toolbox.registry.ModBlocks;
 import xiabis.modpack.toolbox.registry.ModRecipes;
 
@@ -69,7 +70,7 @@ public final class NuclearFuelJei {
         @Override public Component getTitle() { return Component.translatable(PREFIX + "jei.title"); }
         @Override public IDrawable getIcon() { return icon; }
         @Override public int getWidth() { return 370; }
-        @Override public int getHeight() { return 196; }
+        @Override public int getHeight() { return 210; }
         @Override public List<ResourceLocation> getSourceRecipeIds(Display display) { return List.of(display.id()); }
         @Override public void setRecipe(IRecipeLayoutBuilder builder, Display display, IFocusGroup focuses) {
             var inputs = FuelInputDisplay.inputs(display.plan());
@@ -113,10 +114,12 @@ public final class NuclearFuelJei {
             graphics.drawString(font, Component.translatable(PREFIX + "output_amount", display.recipe().output()), 252, 70, 0xFF253238, false);
             graphics.drawString(font, Component.translatable(PREFIX + (display.liquid() ? "liquid" : "chemical")), 252, 84, 0xFF596466, false);
             graphics.drawString(font, Component.translatable(PREFIX + "batch_energy", NuclearFuelScreen.quantity(display.plan().energy())), 252, 104, 0xFF253238, false);
-            graphics.drawString(font, Component.translatable(PREFIX + "duration", display.plan().ticks() / 20.0), 252, 116, 0xFF253238, false);
+            var production = FuelProduction.schedule(FuelProduction.DEFAULT_RATE, display.recipe().output(), display.recipe().timeScale());
+            graphics.drawString(font, Component.translatable(PREFIX + "rated_speed", NuclearFuelScreen.rate(production.rate())), 252, 116, 0xFF253238, false);
             graphics.drawString(font, Component.translatable(PREFIX + "jei.upgrades", display.upgrades()), 252, 136, 0xFF253238, false);
             if (display.recipe().mode().supportsLiquid()) graphics.drawWordWrap(font, Component.translatable(PREFIX + "ion_requirement"), 252, 170, 114, 0xFF596466);
-            graphics.drawString(font, Component.translatable(PREFIX + "jei.benchmark"), 4, 178, 0xFF596466, false);
+            graphics.drawString(font, Component.translatable(PREFIX + "jei.speed", NuclearFuelScreen.rate(FuelProduction.DEFAULT_RATE), NuclearFuelScreen.rate(FuelProduction.MAX_RATE)), 4, 178, 0xFF596466, false);
+            graphics.drawString(font, Component.translatable(PREFIX + "jei.benchmark"), 4, 192, 0xFF596466, false);
         }
     }
 }

@@ -7,7 +7,7 @@ import xiabis.modpack.toolbox.XmtMod;
 
 /** Full-width counters avoid the signed 16-bit truncation of vanilla container data. */
 public record FuelStatePayload(int containerId, long[] values) implements CustomPacketPayload {
-    public static final int SIZE = 45;
+    public static final int SIZE = 48;
     public static final Type<FuelStatePayload> TYPE = new Type<>(XmtMod.id("fuel_state"));
     public FuelStatePayload {
         if (values.length != SIZE) throw new IllegalArgumentException("Invalid fuel menu state");

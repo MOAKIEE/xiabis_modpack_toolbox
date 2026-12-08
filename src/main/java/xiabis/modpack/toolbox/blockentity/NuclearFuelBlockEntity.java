@@ -39,6 +39,7 @@ import xiabis.modpack.toolbox.fuel.FuelBatchCosts;
 import xiabis.modpack.toolbox.fuel.FuelFaceMode;
 import xiabis.modpack.toolbox.fuel.FuelFeed;
 import xiabis.modpack.toolbox.fuel.FuelMode;
+import xiabis.modpack.toolbox.fuel.FuelProduction;
 import xiabis.modpack.toolbox.menu.NuclearFuelMenu;
 import xiabis.modpack.toolbox.registry.ModBlockEntities;
 import xiabis.modpack.toolbox.registry.ModItems;
@@ -74,7 +75,12 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
     private boolean activeInput = true;
     private boolean activeOutput = true;
     private boolean enabled = true;
-    private int progress;
+    private long progress;
+    private int productionRate = FuelProduction.DEFAULT_RATE;
+    private FuelProduction.Schedule production;
+    private final long[] recentProduction = new long[20];
+    private int productionSample;
+    private long recentOutput;
     private int status = 3;
     private NuclearFuelRecipe recipe;
     private FuelBatchCosts.Plan plan;
@@ -113,6 +119,16 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
     public boolean activeInput() { return activeInput; }
     public boolean activeOutput() { return activeOutput; }
     public boolean enabled() { return enabled; }
+    public int productionRate() { return productionRate; }
+    public FuelProduction.Schedule production() { refreshPlan(); return production; }
+    public void setProductionRate(int value) {
+        int clamped = FuelProduction.clampRate(value);
+        if (productionRate != clamped) {
+            productionRate = clamped;
+            if (recipe != null) production = FuelProduction.schedule(clamped, recipe.output(), recipe.timeScale());
+            setChanged();
+        }
+    }
     public FuelFaceMode face(Direction side) { return faces[side.get3DDataValue()]; }
     public void setMode(FuelMode value) { if (mode != value) { mode = value; changedSelection(); } }
     public void setFeed(FuelFeed value) { if (feed != value) { feed = value; changedSelection(); } }
@@ -127,6 +143,7 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
     }
     private void changedSelection() {
         progress = 0;
+        java.util.Arrays.fill(recentProduction, 0); recentOutput = 0;
         invalidatePlan = true;
         if (level != null) level.invalidateCapabilities(worldPosition);
         setChanged();
@@ -137,19 +154,34 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
         if (activeOutput) pushFuel();
         if (activeInput) pullInputs();
         status = checkBatch();
-        if (status != 0) return;
-        progress++;
-        if (progress >= plan.ticks()) {
-            // All stores are owned by this BE; no external callbacks occur between validation and commit.
-            for (int slot = 0; slot < 5; slot++) materials.consume(slot, plan.material(slot));
-            for (int slot = 0; slot < 3; slot++) chemicals[slot].shrinkStack(plan.chemical(slot), Action.EXECUTE);
-            water.drain(plan.water(), IFluidHandler.FluidAction.EXECUTE);
-            energy.stored -= plan.energy();
-            if (liquid()) liquidFuel(mode).fill(liquidStack(mode, recipe.output()), IFluidHandler.FluidAction.EXECUTE);
-            else fuels[mode.ordinal()].insert(chemicalStack(mode.chemical(), recipe.output()), Action.EXECUTE, AutomationType.INTERNAL);
-            progress = 0;
+        long produced = 0;
+        if (status == 0) {
+            progress += production.perTick();
+            while (progress >= production.perBatch()) {
+                commitBatch();
+                produced += recipe.output();
+                progress -= production.perBatch();
+                status = checkBatch();
+                if (status != 0) {
+                    // Retain fractional progress; unfulfilled whole batches never become a backlog.
+                    progress %= production.perBatch();
+                    break;
+                }
+            }
+            setChanged();
         }
-        setChanged();
+        recentOutput += produced - recentProduction[productionSample];
+        recentProduction[productionSample] = produced;
+        productionSample = (productionSample + 1) % recentProduction.length;
+    }
+    private void commitBatch() {
+        // All stores are owned by this BE; no external callbacks occur between validation and commit.
+        for (int slot = 0; slot < 5; slot++) materials.consume(slot, plan.material(slot));
+        for (int slot = 0; slot < 3; slot++) chemicals[slot].shrinkStack(plan.chemical(slot), Action.EXECUTE);
+        water.drain(plan.water(), IFluidHandler.FluidAction.EXECUTE);
+        energy.stored -= plan.energy();
+        if (liquid()) liquidFuel(mode).fill(liquidStack(mode, recipe.output()), IFluidHandler.FluidAction.EXECUTE);
+        else fuels[mode.ordinal()].insert(chemicalStack(mode.chemical(), recipe.output()), Action.EXECUTE, AutomationType.INTERNAL);
     }
     public void refreshPlan() {
         if (level == null || level.isClientSide() || (!invalidatePlan && level.getGameTime() < nextPlanCheck)) return;
@@ -164,11 +196,13 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
                     liquid(), found.energyScale(), found.timeScale(), FuelBenchmark.read());
         } catch (ArithmeticException | IllegalArgumentException error) { status = 13; }
         if (restoredState) {
-            progress = costs != null && fingerprint(found, costs).equals(restoredFingerprint) ? Math.min(progress, costs.ticks() - 1) : 0;
+            progress = costs != null && fingerprint(found, costs).equals(restoredFingerprint)
+                    ? Math.min(progress, FuelProduction.schedule(productionRate, found.output(), found.timeScale()).perBatch() - 1) : 0;
             restoredState = false;
         } else if (!Objects.equals(recipe, found) || !Objects.equals(plan, costs)) { progress = 0; setChanged(); }
         recipe = found;
         plan = costs;
+        production = found == null || costs == null ? null : FuelProduction.schedule(productionRate, found.output(), found.timeScale());
     }
     public int checkBatch() {
         if (!enabled) return 1;
@@ -309,9 +343,9 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
     }
     public long[] menuState() {
         refreshPlan();
-        long[] state = new long[45];
+        long[] state = new long[xiabis.modpack.toolbox.network.FuelStatePayload.SIZE];
         state[0] = mode.ordinal(); state[1] = feed.ordinal(); state[2] = liquid() ? 1 : 0;
-        state[3] = progress; state[4] = plan == null ? 1 : plan.ticks(); state[5] = checkBatch();
+        state[3] = progress; state[4] = production == null ? 1 : production.perBatch(); state[5] = checkBatch();
         state[6] = energy.stored; state[7] = energy.capacity(); state[8] = water.getFluidAmount();
         state[9] = plan == null ? 0 : plan.water(); state[10] = plan == null ? 0 : plan.energy(); state[11] = recipe == null ? 0 : recipe.output();
         state[12] = upgrades.getStackInSlot(0).getCount(); state[13] = activeInput ? 1 : 0;
@@ -322,6 +356,7 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
         for (int slot = 0; slot < 6; slot++) state[33 + slot] = faces[slot].ordinal();
         for (int slot = 0; slot < 4; slot++) state[39 + slot] = fuels[slot].getStored();
         for (int slot = 0; slot < 2; slot++) state[43 + slot] = liquidFuels[slot].getFluidAmount();
+        state[45] = productionRate; state[46] = production == null ? 0 : production.perTick(); state[47] = recentOutput;
         return state;
     }
     public static ChemicalStack chemicalStack(String id, long amount) {
@@ -375,7 +410,7 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
         for (int slot = 0; slot < 2; slot++) tag.put("LiquidFuel" + slot, liquidFuels[slot].writeToNBT(registries, new CompoundTag()));
         tag.putString("Mode", mode.id()); tag.putString("Feed", feed.id()); tag.putBoolean("Liquid", liquid);
         tag.putBoolean("ActiveInput", activeInput); tag.putBoolean("ActiveOutput", activeOutput); tag.putBoolean("Enabled", enabled);
-        tag.putInt("Progress", progress);
+        tag.putLong("ProductionWork", progress); tag.putInt("ProductionRate", productionRate);
         tag.putString("PlanFingerprint", fingerprint(recipe, plan));
         for (int side = 0; side < 6; side++) tag.putInt("Face" + side, faces[side].ordinal());
     }
@@ -389,14 +424,15 @@ public final class NuclearFuelBlockEntity extends BlockEntity implements MenuPro
         try { mode = FuelMode.byId(tag.getString("Mode")); feed = FuelFeed.byId(tag.getString("Feed")); } catch (IllegalArgumentException ignored) { }
         liquid = tag.getBoolean("Liquid"); activeInput = !tag.contains("ActiveInput") || tag.getBoolean("ActiveInput");
         activeOutput = !tag.contains("ActiveOutput") || tag.getBoolean("ActiveOutput"); enabled = !tag.contains("Enabled") || tag.getBoolean("Enabled");
-        progress = Math.max(0, tag.getInt("Progress"));
+        productionRate = tag.contains("ProductionRate") ? FuelProduction.clampRate(tag.getInt("ProductionRate")) : FuelProduction.DEFAULT_RATE;
+        progress = Math.max(0, tag.getLong("ProductionWork"));
         for (int side = 0; side < 6; side++) if (tag.contains("Face" + side)) faces[side] = FuelFaceMode.byIndex(tag.getInt("Face" + side));
         invalidatePlan = true;
         restoredState = true;
         restoredFingerprint = tag.getString("PlanFingerprint");
     }
     private String fingerprint(NuclearFuelRecipe selected, FuelBatchCosts.Plan costs) {
-        return selected == null || costs == null ? "" : selected.mode().id() + ":" + selected.feed().id() + ":" + liquid()
+        return selected == null || costs == null ? "" : "production-v2:" + selected.mode().id() + ":" + selected.feed().id() + ":" + liquid()
                 + ":" + selected.uranium() + ":" + selected.naquadah() + ":" + selected.output()
                 + ":" + selected.energyScale() + ":" + selected.timeScale() + ":" + costs;
     }

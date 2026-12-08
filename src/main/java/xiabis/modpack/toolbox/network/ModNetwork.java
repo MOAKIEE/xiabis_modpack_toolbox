@@ -73,6 +73,7 @@ public final class ModNetwork {
                 case 4 -> machine.setActiveInput(!machine.activeInput());
                 case 5 -> machine.setActiveOutput(!machine.activeOutput());
                 case 12, 13, 14, 15, 16 -> machine.transferCarried(menu, payload.action());
+                case 17 -> machine.setProductionRate(payload.direction());
                 default -> {
                     int side = payload.action() - 6;
                     if (side < 0 || side >= 6) return;

@@ -219,7 +219,7 @@
   "gui.xiabis_modpack_toolbox.nuclear_fuel.container_output": "拿起单个空容器，点击此处取出当前成品",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.stored_liquids": "液态库存：富硅岩 %s / 富铀 %s mB",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.water_tooltip": "水：%s / 每批 %s mB；拿起单个水容器点击灌入",
-  "gui.xiabis_modpack_toolbox.nuclear_fuel.cost_tooltip": "每批 %s FE / %s tick；按满速度与能量升级折算",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.cost_tooltip": "每批 %s FE；耗料与电耗按满速度、满能量升级折算",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.chemical_tooltip": "库存 %s / 每批 %s mB；拿起单个化学品容器点击灌入",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.title": "核燃料合成",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.upgrades": "化学升级：%s/8",
@@ -252,5 +252,18 @@
   "gui.xiabis_modpack_toolbox.nuclear_fuel.container_input": "拿起单个容器，点击此行灌入",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.stored_material": "%s：库存 %s 件",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.ion_requirement": "需要离子膜升级",
-  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.benchmark": "效率按满速度、满能量升级计算"
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.benchmark": "耗料与电耗按满速度、满能量升级计算",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.speed": "默认 %s mB/t；机器内可调至 %s mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.speed": "生产速度",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.apply": "应用",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.default_speed": "默认",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.max_speed": "最大",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.actual_rate": "实际：%s mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.rated_speed": "产速：%s mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.average_batch": "平均每批 %s tick；完整批次结算",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.actual_rate_tooltip": "实际产量为最近 20 tick 的平均值，含暂停时间",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.speed_tooltip": "输入 1–%s mB/t，回车或点击应用；调速保留进度，每批耗料与电耗相同",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.17": "应用输入的生产速度，保留当前进度",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.18": "设置为默认 1000 mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.19": "设置为最大 10000 mB/t"
 }

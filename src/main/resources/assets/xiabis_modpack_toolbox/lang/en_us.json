@@ -218,7 +218,7 @@
   "gui.xiabis_modpack_toolbox.nuclear_fuel.container_output": "Carry a single empty container and click here to collect fuel",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.stored_liquids": "Liquid stock: rich naquadah %s / rich uranium %s mB",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.water_tooltip": "Water: %s / batch %s mB; click with a single water container to fill",
-  "gui.xiabis_modpack_toolbox.nuclear_fuel.cost_tooltip": "Batch: %s FE / %s ticks; full speed and energy upgrade benchmark",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.cost_tooltip": "Batch: %s FE; inputs and energy use full speed/energy upgrades",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.chemical_tooltip": "Stored %s / batch %s mB; click with a single chemical container to fill",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.title": "Nuclear fuel synthesis",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.upgrades": "Chemical upgrades: %s/8",
@@ -251,5 +251,18 @@
   "gui.xiabis_modpack_toolbox.nuclear_fuel.container_input": "Carry one container and click this row to fill",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.stored_material": "%s: %s items stored",
   "gui.xiabis_modpack_toolbox.nuclear_fuel.ion_requirement": "Ionic membrane required",
-  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.benchmark": "Full speed and energy upgrade benchmark"
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.benchmark": "Inputs and energy use full speed/energy upgrades",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.jei.speed": "Default: %s mB/t; adjustable up to %s mB/t in the machine",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.speed": "Rate",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.apply": "Apply",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.default_speed": "Default",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.max_speed": "Max",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.actual_rate": "Actual: %s mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.rated_speed": "Rate: %s mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.average_batch": "Average: %s ticks per whole batch",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.actual_rate_tooltip": "Actual output is averaged over the last 20 ticks, including pauses",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.speed_tooltip": "Enter 1–%s mB/t, then press Enter or Apply; retains progress and batch inputs/energy",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.17": "Apply the entered production rate, retaining progress",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.18": "Set the default rate of 1000 mB/t",
+  "gui.xiabis_modpack_toolbox.nuclear_fuel.control.19": "Set the maximum rate of 10000 mB/t"
 }

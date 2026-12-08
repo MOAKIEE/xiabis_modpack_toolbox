@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import xiabis.modpack.toolbox.compat.mekanism.FuelIngredientRenderer;
 import xiabis.modpack.toolbox.fuel.FuelMode;
+import xiabis.modpack.toolbox.fuel.FuelProduction;
 import xiabis.modpack.toolbox.menu.NuclearFuelMenu;
 import xiabis.modpack.toolbox.network.FuelConfigPayload;
 
@@ -21,13 +23,42 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
     private static final String PREFIX = FuelInputDisplay.PREFIX;
     private static final String[] UPGRADES = { "mekanism:upgrade_chemical", "mekanism_extras:upgrade_ionic_membrane", "xiabis_modpack_toolbox:energy_card" };
     private final List<Control> controls = new ArrayList<>();
+    private EditBox speed;
     public NuclearFuelScreen(NuclearFuelMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = 384; imageHeight = 294;
+        imageWidth = 384; imageHeight = 324;
         controls.add(new Control(0, 12, 24, 204, 18)); controls.add(new Control(1, 224, 24, 148, 18));
         controls.add(new Control(2, 238, 112, 112, 18)); controls.add(new Control(3, 124, 186, 44, 18));
         controls.add(new Control(4, 172, 186, 48, 18)); controls.add(new Control(5, 224, 186, 54, 18));
         for (int side = 0; side < 6; side++) controls.add(new Control(6 + side, 328 + side % 2 * 22, 154 + side / 2 * 20, 18, 18));
+        controls.add(new Control(17, 178, 212, 42, 18));
+        controls.add(new Control(18, 228, 212, 58, 18)); controls.add(new Control(19, 292, 212, 64, 18));
+    }
+    @Override protected void init() {
+        super.init();
+        speed = new EditBox(font, leftPos + 68, topPos + 212, 72, 18, Component.translatable(PREFIX + "speed"));
+        speed.setMaxLength(5); speed.setFilter(value -> value.matches("[0-9]*"));
+        speed.setValue(Integer.toString(menu.value(45) > 0 ? (int) menu.value(45) : FuelProduction.DEFAULT_RATE));
+        addRenderableWidget(speed);
+    }
+    @Override protected void containerTick() {
+        super.containerTick();
+        if (!speed.isFocused() && menu.value(45) > 0) speed.setValue(Long.toString(menu.value(45)));
+    }
+    private void applySpeed(int value) {
+        int clamped = FuelProduction.clampRate(value);
+        speed.setValue(Integer.toString(clamped)); speed.setFocused(false);
+        PacketDistributor.sendToServer(new FuelConfigPayload(17, clamped));
+    }
+    private void applySpeed() { if (!speed.getValue().isEmpty()) applySpeed(Integer.parseInt(speed.getValue())); }
+    public static String rate(double amount) { return String.format(Locale.ROOT, amount == Math.rint(amount) ? "%,.0f" : "%,.1f", amount); }
+    @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (speed.isFocused() && key != 256) {
+            if (key == 257 || key == 335) applySpeed();
+            else speed.keyPressed(key, scanCode, modifiers);
+            return true;
+        }
+        return super.keyPressed(key, scanCode, modifiers);
     }
     public static String quantity(long amount) {
         if (amount >= 1_000_000_000) return String.format(Locale.ROOT, "%.2fG", amount / 1_000_000_000.0);
@@ -94,9 +125,11 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
         graphics.drawString(font, Component.translatable(PREFIX + "output_amount", menu.value(11)), 238, 84, 0xFF253238, false);
         graphics.drawString(font, Component.translatable(PREFIX + "stock", quantity(menu.value(16)) + " mB"), 238, 98, 0xFF596466, false);
         graphics.drawString(font, Component.translatable(PREFIX + "batch_energy", quantity(menu.value(10))), 238, 132, 0xFF253238, false);
-        graphics.drawString(font, Component.translatable(PREFIX + "duration", String.format(Locale.ROOT, "%.2f", menu.value(4) / 20.0)), 238, 143, 0xFF253238, false);
+        graphics.drawString(font, Component.translatable(PREFIX + "actual_rate", rate(menu.value(47) / 20.0)), 238, 143, 0xFF253238, false);
         graphics.drawString(font, font.plainSubstrByWidth(status().getString(), 208), 12, 174, menu.value(5) == 0 ? 0xFF267044 : 0xFF8A402F, false);
-        graphics.drawString(font, playerInventoryTitle, 110, 202, 0xFF253238, false);
+        graphics.drawString(font, Component.translatable(PREFIX + "speed"), 12, 217, 0xFF253238, false);
+        graphics.drawString(font, "mB/t", 144, 217, 0xFF253238, false);
+        graphics.drawString(font, playerInventoryTitle, 110, 232, 0xFF253238, false);
     }
     private Component status() {
         int code = (int) menu.value(5);
@@ -111,6 +144,9 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
             case 3 -> Component.translatable(PREFIX + (menu.value(15) == 1 ? "stop" : "start"));
             case 4 -> Component.literal(menu.value(13) == 1 ? "IN +" : "IN -");
             case 5 -> Component.literal(menu.value(14) == 1 ? "OUT +" : "OUT -");
+            case 17 -> Component.translatable(PREFIX + "apply");
+            case 18 -> Component.translatable(PREFIX + "default_speed");
+            case 19 -> Component.translatable(PREFIX + "max_speed");
             default -> Component.literal(menu.guiDirection(action - 6).getName().substring(0, 1).toUpperCase(Locale.ROOT));
         };
     }
@@ -122,8 +158,11 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
         return x >= leftPos + left && x < leftPos + left + width && y >= topPos + top && y < topPos + top + height;
     }
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (inside(x, y, 68, 212, 72, 18)) { setFocused(speed); return speed.mouseClicked(x, y, button); }
         Control control = controlAt(x, y);
         if (control != null && (button == 0 || button == 1)) {
+            if (control.action == 17) { applySpeed(); return true; }
+            if (control.action == 18 || control.action == 19) { applySpeed(control.action == 18 ? FuelProduction.DEFAULT_RATE : FuelProduction.MAX_RATE); return true; }
             if (control.action != 2 || menu.mode().supportsLiquid()) PacketDistributor.sendToServer(new FuelConfigPayload(control.action, button == 1 ? -1 : 1));
             return true;
         }
@@ -143,7 +182,7 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick); renderTooltip(graphics, mouseX, mouseY);
         Control hovered = controlAt(mouseX, mouseY);
-        if (hovered != null) graphics.renderTooltip(font, hovered.action >= 6 ? Component.translatable(PREFIX + "face_tooltip",
+        if (hovered != null) graphics.renderTooltip(font, hovered.action >= 6 && hovered.action <= 11 ? Component.translatable(PREFIX + "face_tooltip",
                 menu.guiDirection(hovered.action - 6).getName(), Component.translatable(menu.face(hovered.action - 6).translationKey()))
                 : Component.translatable(PREFIX + "control." + hovered.action), mouseX, mouseY);
         var inputs = FuelInputDisplay.inputs(menu);
@@ -169,7 +208,11 @@ public final class NuclearFuelScreen extends AbstractContainerScreen<NuclearFuel
             graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
         }
         if (inside(mouseX, mouseY, 230, 130, 144, 22) || inside(mouseX, mouseY, 10, 166, 212, 18)) graphics.renderComponentTooltip(font,
-                List.of(Component.translatable(PREFIX + "cost_tooltip", menu.value(10), menu.value(4)), Component.translatable(PREFIX + "energy", menu.value(6), menu.value(7))), mouseX, mouseY);
+                List.of(Component.translatable(PREFIX + "cost_tooltip", menu.value(10)),
+                        Component.translatable(PREFIX + "rated_speed", rate(menu.value(46) / (double) FuelProduction.UNITS_PER_MB)),
+                        Component.translatable(PREFIX + "average_batch", String.format(Locale.ROOT, "%.3f", menu.value(4) / (double) Math.max(1, menu.value(46)))),
+                        Component.translatable(PREFIX + "actual_rate_tooltip"), Component.translatable(PREFIX + "energy", menu.value(6), menu.value(7))), mouseX, mouseY);
+        if (inside(mouseX, mouseY, 12, 212, 164, 18)) graphics.renderTooltip(font, Component.translatable(PREFIX + "speed_tooltip", FuelProduction.MAX_RATE), mouseX, mouseY);
         for (int slot = 0; slot < 3; slot++) if (inside(mouseX, mouseY, 237 + slot * 22, 153, 18, 18)) graphics.renderTooltip(font,
                 Component.translatable(PREFIX + "upgrade." + slot), mouseX, mouseY);
     }

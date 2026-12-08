@@ -23,6 +23,7 @@ import xiabis.modpack.toolbox.blockentity.NuclearFuelBlockEntity;
 import xiabis.modpack.toolbox.fuel.FuelFaceMode;
 import xiabis.modpack.toolbox.fuel.FuelFeed;
 import xiabis.modpack.toolbox.fuel.FuelMode;
+import xiabis.modpack.toolbox.fuel.FuelProduction;
 import xiabis.modpack.toolbox.menu.NuclearFuelMenu;
 import xiabis.modpack.toolbox.registry.ModBlocks;
 import xiabis.modpack.toolbox.registry.ModItems;
@@ -39,6 +40,10 @@ final class MekanismFuelTests {
                 if (mode.supportsLiquid()) tests.add(FuelGameTests.test("liquid_" + mode.id() + "_" + feed.id() + "_" + upgrades,
                         helper -> batch(helper, mode, feed, upgrades, true)));
             }
+            for (FuelFeed feed : FuelFeed.values()) {
+                tests.add(FuelGameTests.test("maximum_rate_" + mode.id() + "_" + feed.id(), helper -> maximumRate(helper, mode, feed, false)));
+                if (mode.supportsLiquid()) tests.add(FuelGameTests.test("maximum_liquid_rate_" + mode.id() + "_" + feed.id(), helper -> maximumRate(helper, mode, feed, true)));
+            }
         }
         tests.add(FuelGameTests.test("pause_and_output_capacity", MekanismFuelTests::pauseAndCapacity));
         tests.add(FuelGameTests.test("save_progress_and_all_stores", MekanismFuelTests::saveProgress));
@@ -47,6 +52,10 @@ final class MekanismFuelTests {
         tests.add(FuelGameTests.test("container_water_and_fuel", MekanismFuelTests::containers));
         tests.add(FuelGameTests.test("active_chest_input_and_tank_output", MekanismFuelTests::activeTransfer));
         tests.add(FuelGameTests.test("loot_and_placement_restore_stock", MekanismFuelTests::dropAndPlace));
+        tests.add(FuelGameTests.test("fractional_rate_and_no_idle_credit", MekanismFuelTests::fractionalRate));
+        tests.add(FuelGameTests.test("rate_change_preserves_work", MekanismFuelTests::changeRate));
+        tests.add(FuelGameTests.test("multiple_batches_stop_at_capacity_and_energy", MekanismFuelTests::multiBatchLimits));
+        tests.add(FuelGameTests.test("rate_clamp_and_legacy_save", MekanismFuelTests::ratePersistence));
         if (ModList.get().isLoaded("mekanism_extras")) tests.add(FuelGameTests.test("membrane_and_mode_retention", MekanismFuelTests::membrane));
         return tests;
     }
@@ -83,7 +92,7 @@ final class MekanismFuelTests {
         if (mode.supportsLiquid()) machine.upgrades().insertItem(1, stack("mekanism_extras:upgrade_ionic_membrane", 1), false);
         long[] state = machine.menuState();
         supply(machine); helper.assertValueEqual(machine.checkBatch(), 0, "Ready batch");
-        tick(machine, (int) state[4] - 1);
+        tick(machine, (int) machine.production().ticksRemaining(0) - 1);
         helper.assertValueEqual(machine.menuState()[16], 0L, "No partial fuel");
         helper.assertValueEqual(machine.energy().stored(), state[10], "Energy reserved until completion");
         tick(machine, 1);
@@ -95,7 +104,7 @@ final class MekanismFuelTests {
         helper.succeed();
     }
     private static void pauseAndCapacity(GameTestHelper helper) {
-        var machine = machine(helper); supply(machine);
+        var machine = machine(helper); machine.setProductionRate(100); supply(machine);
         tick(machine, 5); long progress = machine.menuState()[3];
         int water = machine.water().drain(1000, IFluidHandler.FluidAction.EXECUTE).getAmount();
         tick(machine, 5); helper.assertValueEqual(machine.menuState()[3], progress, "Missing water pauses progress");
@@ -104,12 +113,12 @@ final class MekanismFuelTests {
         helper.assertValueEqual(machine.checkBatch(), 11, "Full output pauses"); tick(machine, 5);
         helper.assertValueEqual(machine.menuState()[3], progress, "Output blocked progress retained");
         machine.fuelTank(FuelMode.FISSILE).shrinkStack(1, Action.EXECUTE);
-        tick(machine, (int) (machine.menuState()[4] - progress));
+        tick(machine, (int) machine.production().ticksRemaining(progress));
         helper.assertValueEqual(machine.fuelTank(FuelMode.FISSILE).getStored(), (long) NuclearFuelBlockEntity.TANK_CAPACITY, "Fits exact capacity");
         helper.succeed();
     }
     private static void saveProgress(GameTestHelper helper) {
-        var original = machine(helper); supply(original); tick(original, 17);
+        var original = machine(helper); original.setProductionRate(75); supply(original); tick(original, 17);
         original.materials().insertItem(0, stack(MATERIALS[0], 500), false);
         original.upgrades().insertItem(2, new ItemStack(ModItems.ENERGY_CARD.get(), 2), false);
         original.energy().receiveEnergy(Integer.MAX_VALUE, false);
@@ -123,11 +132,12 @@ final class MekanismFuelTests {
         helper.assertTrue(restored != null, "Saved block entity loaded"); restored.setLevel(helper.getLevel());
         long[] after = restored.menuState();
         helper.assertValueEqual(after[3], before[3], "Progress survives reload");
+        helper.assertValueEqual(restored.productionRate(), 75, "Rate survives reload");
         helper.assertValueEqual(after[6], before[6], "Energy above reduced capacity survives reload");
         helper.assertValueEqual(after[17], before[17], "Bulk stock survives reload");
         helper.assertValueEqual(after[16], 1234L, "Fuel survives reload");
         helper.assertValueEqual(restored.face(Direction.WEST), FuelFaceMode.INPUT_ALL, "Face survives reload");
-        tick(restored, (int) (after[4] - after[3]));
+        tick(restored, (int) restored.production().ticksRemaining(after[3]));
         helper.assertValueEqual(restored.menuState()[16], 3234L, "Resumed batch completes once");
         helper.assertValueEqual(restored.materials().count(0), 500, "Resumed batch debits once");
         ItemStack dropped = new ItemStack(ModBlocks.NUCLEAR_FUEL.get()); original.saveToItem(dropped, registries);
@@ -198,7 +208,7 @@ final class MekanismFuelTests {
         helper.assertValueEqual(machine.checkBatch(), 3, "Plan refresh required"); machine.refreshPlan();
         helper.assertValueEqual(machine.checkBatch(), 5, "Missing membrane pauses rich fuel");
         machine.upgrades().insertItem(1, stack("mekanism_extras:upgrade_ionic_membrane", 1), false);
-        machine.setLiquid(true); supply(machine); tick(machine, (int) machine.menuState()[4]);
+        machine.setLiquid(true); supply(machine); tick(machine, (int) machine.production().ticksRemaining(0));
         helper.assertValueEqual(machine.upgrades().getStackInSlot(1).getCount(), 1, "Membrane retained");
         helper.assertValueEqual(machine.liquidFuel(FuelMode.RICH_URANIUM).getFluidAmount(), 2000, "Liquid produced");
         var player = helper.makeMockPlayer(GameType.SURVIVAL); var menu = new NuclearFuelMenu(1, player.getInventory(), machine);
@@ -238,6 +248,7 @@ final class MekanismFuelTests {
     }
     private static void dropAndPlace(GameTestHelper helper) {
         var machine = machine(helper); machine.materials().insertItem(0, stack(MATERIALS[0], 200), false);
+        machine.setProductionRate(8765);
         machine.water().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
         machine.energy().receiveEnergy(1234567, false);
         var drops = net.minecraft.world.level.block.Block.getDrops(machine.getBlockState(), helper.getLevel(), machine.getBlockPos(), machine);
@@ -253,6 +264,80 @@ final class MekanismFuelTests {
         helper.assertValueEqual(placed.materials().count(0), 200, "Placed bulk stock restored");
         helper.assertValueEqual(placed.water().getFluidAmount(), 1000, "Placed water restored");
         helper.assertValueEqual(placed.energy().stored(), 1234567L, "Placed energy restored");
+        helper.assertValueEqual(placed.productionRate(), 8765, "Placed production rate restored");
+        helper.succeed();
+    }
+    private static void maximumRate(GameTestHelper helper, FuelMode mode, FuelFeed feed, boolean liquid) {
+        var machine = machine(helper); machine.setMode(mode); machine.setFeed(feed); machine.setLiquid(liquid);
+        machine.setProductionRate(FuelProduction.MAX_RATE);
+        machine.upgrades().insertItem(0, stack("mekanism:upgrade_chemical", 8), false);
+        if (mode.supportsLiquid()) machine.upgrades().insertItem(1, stack("mekanism_extras:upgrade_ionic_membrane", 1), false);
+        int batches = 10000 / (int) machine.menuState()[11];
+        for (int tick = 1; tick <= 20; tick++) {
+            for (int batch = 0; batch < batches; batch++) supply(machine);
+            tick(machine, 1);
+            helper.assertValueEqual(machine.menuState()[16], tick * 10000L, "Maximum rate achieved each tick");
+            helper.assertValueEqual(machine.energy().stored(), 0L, "Exact multi-batch energy debit");
+            helper.assertValueEqual(machine.water().getFluidAmount(), 0, "Exact multi-batch water debit");
+            for (int index = 0; index < 5; index++) helper.assertValueEqual(machine.materials().count(index), 0, "Exact multi-batch item debit");
+            for (int index = 0; index < 3; index++) helper.assertValueEqual(machine.chemicalInput(index).getStored(), 0L, "Exact multi-batch chemical debit");
+        }
+        helper.assertValueEqual(machine.menuState()[47], 200000L, "Recent actual output reports 10000 mB/t");
+        tick(machine, 20); helper.assertValueEqual(machine.menuState()[47], 0L, "Recent actual output falls to zero when paused");
+        helper.succeed();
+    }
+    private static void fractionalRate(GameTestHelper helper) {
+        var machine = machine(helper); machine.setProductionRate(333);
+        tick(machine, 200); helper.assertValueEqual(machine.menuState()[3], 0L, "No work earned without ingredients");
+        for (int batch = 0; batch < 10; batch++) supply(machine);
+        tick(machine, 20);
+        helper.assertValueEqual(machine.menuState()[16], 6000L, "Fractional rate settles only complete batches");
+        helper.assertValueEqual(machine.menuState()[3], 660 * FuelProduction.UNITS_PER_MB, "Fractional work retained");
+        machine.setEnabled(false); tick(machine, 200);
+        helper.assertValueEqual(machine.menuState()[3], 660 * FuelProduction.UNITS_PER_MB, "Pause earns no credit");
+        machine.setEnabled(true); tick(machine, 1);
+        helper.assertValueEqual(machine.menuState()[16], 6000L, "Resuming creates no burst");
+        helper.succeed();
+    }
+    private static void changeRate(GameTestHelper helper) {
+        var machine = machine(helper); machine.setProductionRate(100); supply(machine); tick(machine, 5);
+        long progress = machine.menuState()[3]; machine.setProductionRate(300);
+        helper.assertValueEqual(machine.menuState()[3], progress, "Changing rate retains work");
+        tick(machine, 4); helper.assertValueEqual(machine.menuState()[16], 0L, "New rate still respects whole batch");
+        tick(machine, 1); helper.assertValueEqual(machine.menuState()[16], 2000L, "New rate completes remaining work");
+        helper.assertValueEqual(machine.energy().stored(), 0L, "Rate changes retain exact batch energy");
+        helper.succeed();
+    }
+    private static void multiBatchLimits(GameTestHelper helper) {
+        var machine = machine(helper); machine.setProductionRate(10000);
+        long cost = machine.menuState()[10]; for (int batch = 0; batch < 5; batch++) supply(machine);
+        machine.fuelTank(FuelMode.FISSILE).setStack(NuclearFuelBlockEntity.chemicalStack(FuelMode.FISSILE.chemical(), NuclearFuelBlockEntity.TANK_CAPACITY - 4000));
+        tick(machine, 1);
+        helper.assertValueEqual(machine.menuState()[16], (long) NuclearFuelBlockEntity.TANK_CAPACITY, "Multi-batch stops at exact output capacity");
+        helper.assertValueEqual(machine.energy().stored(), cost * 3, "Only completed batches spend energy");
+        helper.assertValueEqual(machine.menuState()[3], 0L, "Blocked whole-batch work discarded");
+        tick(machine, 100); machine.fuelTank(FuelMode.FISSILE).setEmpty(); tick(machine, 1);
+        helper.assertValueEqual(machine.menuState()[16], 6000L, "Only the remaining supplied batches complete");
+        for (int batch = 0; batch < 5; batch++) supply(machine);
+        var tag = machine.saveWithFullMetadata(helper.getLevel().registryAccess()); tag.putLong("Energy", cost * 2);
+        var restored = (NuclearFuelBlockEntity) BlockEntity.loadStatic(machine.getBlockPos(), machine.getBlockState(), tag, helper.getLevel().registryAccess());
+        restored.setLevel(helper.getLevel()); tick(restored, 1);
+        helper.assertValueEqual(restored.menuState()[16], 10000L, "Energy allows exactly two further batches");
+        helper.assertValueEqual(restored.energy().stored(), 0L, "No negative energy");
+        helper.assertValueEqual(restored.checkBatch(), 10, "Energy exhaustion pauses remaining batches");
+        helper.assertValueEqual(restored.materials().count(0), 6, "Unpowered batches retain ingredients");
+        helper.succeed();
+    }
+    private static void ratePersistence(GameTestHelper helper) {
+        var machine = machine(helper); machine.setProductionRate(Integer.MAX_VALUE);
+        helper.assertValueEqual(machine.productionRate(), 10000, "Server clamps excessive rate");
+        machine.setProductionRate(-100); helper.assertValueEqual(machine.productionRate(), 1, "Server clamps negative rate");
+        var tag = machine.saveWithFullMetadata(helper.getLevel().registryAccess()); tag.remove("ProductionRate"); tag.remove("ProductionWork");
+        tag.putInt("Progress", 90);
+        var restored = (NuclearFuelBlockEntity) BlockEntity.loadStatic(machine.getBlockPos(), machine.getBlockState(), tag, helper.getLevel().registryAccess());
+        restored.setLevel(helper.getLevel());
+        helper.assertValueEqual(restored.productionRate(), 1000, "Legacy saves receive default rate");
+        helper.assertValueEqual(restored.menuState()[3], 0L, "Legacy tick progress starts a fresh production batch");
         helper.succeed();
     }
 }
