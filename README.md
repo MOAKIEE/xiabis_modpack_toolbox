@@ -69,6 +69,32 @@ A fuel-powered generator with a compact control panel and configurable sides.
 - Configure each side for fluid input, item input, energy output or combined input/output. Active input and output can be toggled from the screen.
 - **Energy Cards** increase storage; **Speed Cards** increase generation. Both scale with the number installed.
 
+## Nuclear Fuel Synthesizer
+
+With Mekanism 10.7.19 or newer, this machine produces fissile fuel. Mekanism Extras 1.4.2 or newer adds naquadah uranium fuel, rich naquadah fuel and rich uranium fuel. One block combines the processing stages while retaining all input materials and energy costs.
+
+Select a fuel, then use the “Sulfur + fluorite” or “Hydrofluoric acid” button to choose the feed. The left column lists each batch input by name, exact amount and stock; the right column shows the fuel, output amount, energy and time. JEI uses the same input list and output layout. Supply FE and the listed inputs to process a batch. Each processing stage is benchmarked against one upstream machine with all eight speed and energy upgrades, using Mek's configured upgrade multiplier, energy conversion and machine energy usage. **Chemical upgrades** reduce consumption according to the actual 0–8 installed. Rich fuels require one retained **ionic membrane upgrade** and support chemical or liquid output.
+
+Default raw-feed batches with no chemical upgrades:
+
+| Fuel | Batch inputs | Batch output | Time |
+| --- | --- | ---: | ---: |
+| Fissile | 2 uranium ingots, 10 sulfur dust, 1 fluorite, 2000 mB water | 2000 mB | 5 s |
+| Naquadah uranium | 1 uranium ingot, 10 naquadah ingots, 610 sulfur dust, 61 fluorite, 10 osmium dust, 162000 mB water | 2000 mB | 305 s |
+| Rich naquadah | 10 naquadah ingots, 600 sulfur dust, 60 fluorite, 120000 mB water | 1000 mB | 300 s |
+| Rich uranium | 2 uranium ingots, 10 sulfur dust, 1 fluorite, 2000 mB water | 2000 mB | 5 s |
+
+Eight chemical upgrades reduce the naquadah uranium batch to 7 sulfur dust, 7 fluorite, 10 osmium dust and 5400 mB water in 10 seconds. Rich naquadah then requires 6 sulfur dust, 6 fluorite and 1200 mB water in 5 seconds. Chemical feed keeps the primary ingots and accepts hydrofluoric acid directly; naquadah uranium additionally needs osmium chemical and recycling oxygen. Its no-upgrade chemical batch uses 60500 mB acid, 2000 mB osmium and 20000 mB oxygen; eight upgrades reduce those to 6500, 2000 and 2000 mB. The screen and JEI directly show batch inputs, outputs and energy costs.
+
+- Processing advances when the complete batch, energy and output space are available. Completion consumes the whole batch and produces the fuel together. Missing inputs, a full output or pausing retains progress; changing the fuel, feed, output form or batch costs resets progress.
+- Five material stores hold 4096 items each, preserving the specific item and components in each store. Click to add items, right-click to add one, or Shift-click to transfer. Slots show up to one normal stack; each input row shows total stock. Items unused by the selected batch remain in the storage slots at the lower left.
+- Water, three chemical input tanks, four chemical output tanks and two liquid output tanks each hold 1024000 mB. Carry a **single** container and click a water/chemical row to supply it, or the green fuel bar to collect selected fuel.
+- Configure each face for the input or output type it accepts. Active IN/OUT pulls from or pushes into adjacent containers. Output capabilities provide the selected fuel and form; switching mode retains stored fuel.
+- Base energy storage is 1 GFE. Up to 64 Energy Cards each add 1 GFE capacity. Removing cards retains stored energy and stops charging until energy falls below the new capacity.
+- Tanks store inputs and finished fuels. Hydrogen is treated as process exhaust. Osmium shards are accounted for through complete recycling, including oxygen and energy; whole auxiliary items are rounded up and excess intermediates are discarded within the batch. Dropped machines retain stores, energy, settings and progress when placed again.
+
+Crafting uses an isotopic centrifuge, chemical dissolution chamber, chemical oxidizer, chemical infuser, steel casing, two elite control circuits and two reinforced alloys. Data packs can override the eight definitions in `data/xiabis_modpack_toolbox/recipe/nuclear_fuel/`. The `uranium`, `naquadah` and `output` fields set primary inputs and output; `energy_scale` and `time_scale` default to 1. For each fuel/feed pair, the first recipe ID in lexicographic order is used.
+
 ## Giant Battery Box
 
 A large FE buffer with no screen. Right-click a side to switch it between input and output; all sides start as input. Sneak-right-click toggles automatic input/output. The action bar reports each change. Stored energy is retained when the block is picked up or broken.
